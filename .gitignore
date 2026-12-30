@@ -1,0 +1,15 @@
+*
+!.gitignore
+!.editorconfig
+!.gitattributes
+!LICENSE
+!VERSION
+!dub.sdl
+!README.adoc
+!CHANGELOG.adoc
+!source/
+!source/**
+!tests/
+!tests/**
+!docs/
+!docs/**

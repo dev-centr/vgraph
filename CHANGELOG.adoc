@@ -1,0 +1,13 @@
+= Changelog
+
+== 0.1.0 - 2026-12-30
+
+=== Added
+
+* Initial D + `tgc` implementation of `vgraph` with allow-list `.gitignore`, MIT `LICENSE`, `VERSION` single source, `dub.sdl`, and `docs/architecture.svg`.
+* `source/vgraph/vfs.d`: SHA-256 content-addressed RAM `BlobStore` with deduplication, external overlay state (zero target-repo directory pollution), dirty flags, monotonic snapshot versions, per-version agent sign-off ledger, atomic conversion schema flush (`temp` + `fsync` + atomic rename), and opt-in `VersionGatedAsyncWriter` backed by a `tgc.Region`.
+* `source/vgraph/graph.d`: Separate copy-on-write Vgraph overlay engine tracking files, extracted symbols, imports/dependencies, agent authorship, sign-offs, and cross-repo links strictly by digest and snapshot version (4 KB attribute guard prevents blobs inside graph nodes), plus `checkAlignment` drift detection.
+* `source/vgraph/eventlog.d`: Append-only SHA-256 hash-chained JSONL event log with explicit durability tiers (`ephemeral_ram`, `hash_and_chat_journal`, `flushed_snapshot`) and `verify-log` detecting tampering, bit rot, missing links, out-of-order replay, and VFS/Vgraph digest mismatches.
+* `source/vgraph/journal.d`: Reconstructive chat-delta journal storing line-exact unified diffs (preserving CRLF and trailing-newline state), `before_hash`/`after_hash`, `tool_summary`, and `prose_ref`, plus `reconstruct` validating against the event log and reporting `exact_match`, `diverged`, and `unrecoverable` paths.
+* `source/vgraph/engine.d` & `source/app.d`: Unified `VgraphWorkspace` coordinator, CLI (`init`, `overlay`, `edit`, `signoff`, `flush`, `verify-log`, `reconstruct`, `bench`) with `--json`, and 50-edit RAM-batch vs direct-disk benchmark.
+* `tests/vgraph_tests.d`: Unit tests covering `@nogc` validators, zero repo pollution, content dedup, sign-off gating, version-gated async stale-write rejection, Vgraph CoW isolation/merge/drift detection, event log tamper checks, exact + gap journal reconstruction, and benchmark sanity.

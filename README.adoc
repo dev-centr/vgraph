@@ -1,0 +1,120 @@
+= vgraph
+
+Experimental high-throughput **in-RAM worktree VFS**, **copy-on-write Vgraph overlay engine**, **append-only hash-chained event log**, and **reconstructive chat-delta journal** written in D with https://github.com/dlang-supplemental/tgc[tgc] thread-local garbage collection.
+
+image::docs/architecture.svg["Four-layer vgraph architecture separating the RAM VFS, Vgraph CoW overlay engine, hash-chained event log, and reconstructive chat journal outside the target repository until signed-off flush"]
+
+== Boundary (What `vgraph` Is Not)
+
+* Distinct from https://github.com/dev-centr/repo-drive[`dev-centr/repo-drive`], which provides a sparse virtual filesystem / ProjFS / WinFsp / FUSE mount for browsing Git history and remote GitHub/GitLab repositories.
+* Distinct from `connectome-fs/connectome-fs`, which is a persistent GUID graph filesystem substrate.
+* `vgraph` focuses specifically on **multi-agent speculative edit batches in RAM**: zero target-repo directory pollution while iterating, fast deduplicated blob storage, copy-on-write structural overlays, per-version agent sign-off gating, tamper-evident hash chaining, and honest journal-based reconstruction.
+
+== Architecture & Key Design Trade-Offs
+
+=== 1. Why Blobs Stay Outside Graph Nodes
+
+Graph structures excel at traversing relationships (`file` -> `symbol`, `file` -> `depends_on`, `file` -> `authored_by`, `agent` -> `signed_off`, `cross_repo_link`). Embedding raw file contents or large binary payloads inside graph nodes causes serialization bloat, index write amplification, and memory overhead on every structural query.
+
+In `vgraph`:
+
+* **`source/vgraph/vfs.d` (`RamVfs` + `BlobStore`)** stores raw file bytes in a SHA-256 content-addressed RAM store (deduplicated across repeated edits or identical files).
+* **`source/vgraph/graph.d` (`VgraphEngine`)** stores only metadata, structural edges, `content_sha256`, and `snapshot_version` (enforcing a 4 KB attribute cap so blobs cannot leak into graph nodes).
+* Every `verify-log` and `overlay diff` checks strict ID/version/digest alignment between VFS entries and Vgraph file/symbol nodes to catch silent drift.
+
+=== 2. RAM Speed vs. External Tool Compatibility
+
+Keeping mutable working state in an external workspace directory (`%LOCALAPPDATA%\vgraph\workspaces\<hash16>` on Windows or `$XDG_STATE_HOME/vgraph/workspaces/<hash16>` on POSIX) guarantees **zero directory pollution** in `<repo_root>` during speculative edits and avoids IDE/watcher storms and repeated intermediate `fsync` calls.
+
+The deliberate trade-off:
+
+* Compilers, linters, debuggers, `git`, and external agent harnesses **cannot see uncommitted RAM overlay edits** until `vgraph flush <overlay> --to-disk` materializes them atomically (sibling temp file + `fsync` + atomic replace/rename).
+* Sign-off is enforced **per snapshot version**: editing an overlay advances `currentVersion`, invalidating prior approvals; any explicit `rejected` sign-off on that version vetoes flush unless `--force` is supplied.
+* The opt-in `VersionGatedAsyncWriter` (using a `tgc.Region` for cross-thread payload safety) rejects stale background writes whose version lags either live RAM state or the highest already-flushed disk version.
+
+=== 3. Durability Tiers & Honest Reconstruction
+
+|===
+| Tier | What Is Persisted | Crash / Loss Semantics
+
+| `ephemeral_ram`
+| In-RAM blobs, Vgraph overlay, and optional in-RAM event chain (used on hot benchmark loops)
+| Fastest; volatile micro-edits lost on crash
+
+| `hash_and_chat_journal`
+| Append-only SHA-256 hash-chained `event-log.jsonl` + unified-diff `chat-journal.jsonl` + persisted state outside `<repo_root>`
+| Tamper/bit-rot/order detectable; unpersisted or omitted patches reported as `unrecoverable`
+
+| `flushed_snapshot`
+| Signed-off (or explicitly forced) changes materialized atomically into `<repo_root>` via temp + `fsync` + rename
+| Durable on disk and visible to external tools
+|===
+
+`vgraph reconstruct` replays `chat-journal.jsonl` deltas **strictly from base `<repo_root>`** (never consulting the VFS blob cache) into `--out-dir DIR` and verifies resulting SHA-256 digests against `event-log.jsonl`. It reports each path honestly as:
+
+* `exact_match` — replayed bytes match the hash-chained event log SHA-256 digest.
+* `diverged` — patch applied, but resulting SHA-256 differs from the event log expectation.
+* `unrecoverable` — missing journal record, `patch_status=omitted`/`binary_omitted`, `before_hash` mismatch, or failed hunk apply.
+* `reconstructed_unverified` — replayed from journal with no matching event log expectation.
+
+== Build & Test
+
+Requires LDC (`ldc2`), `dub`, and the sibling checkout `../../dlang-supplemental/tgc` (matching `dev-centr/harness/dub.sdl` conventions).
+
+[source,sh]
+----
+dub test --compiler=ldc2 --config=unittest
+dub build --compiler=ldc2 --config=application
+----
+
+Note: For publishing to the DUB registry later, switch the local `tgc` path dependency in `dub.sdl` to the published registry version (`version="~>0.2.1"`). `vgraph` stays MIT-licensed with only `tgc` (BSL-1.0) as a dependency.
+
+== Benchmark (`vgraph bench --edits 50`)
+
+Measured on Windows (LDC 1.42.0, `debug` build, 50 edits across 5 files with 4 repeated payloads):
+
+|===
+| Metric | In-RAM VFS + Vgraph + 1 Flush | Direct Real-Disk Atomic Writes
+
+| Wall-clock total
+| `12.47 ms` (`2.64 ms` edits + `9.83 ms` flush)
+| `97.98 ms`
+
+| Flush batches / writes
+| `1` batch (`5` files written)
+| `50` individual writes
+
+| `fsync` / `FlushFileBuffers` calls
+| `5`
+| `50`
+
+| Unique blobs / dedup hits
+| `46` unique / `4` dedup hits
+| n/a
+
+| Speedup
+| **7.86x**
+| baseline
+
+| Integrity & final SHA-256 match
+| `OK` (`overlay`, `log_verify`, `alignment`, `final_hashes_match`)
+| baseline
+|===
+
+== CLI Usage
+
+[source,sh]
+----
+vgraph init <repo_root> [--state-dir DIR] [--json]
+vgraph overlay create|list|diff|drop|merge <name> [--into TARGET] [--repo DIR] [--state-dir DIR] [--agent ID] [--json]
+vgraph edit <overlay> <rel_path> (--from-file F | --content S | --delete) [--agent ID] [--tool-summary S] [--prose-ref S] [--repo DIR] [--state-dir DIR] [--json]
+vgraph signoff <overlay> --agent ID [--status approved|rejected] [--note S] [--repo DIR] [--state-dir DIR] [--json]
+vgraph flush <overlay> --to-disk [--require-signoff] [--force] [--async] [--no-fsync] [--repo DIR] [--state-dir DIR] [--json]
+vgraph verify-log [--overlay NAME] [--repo DIR] [--state-dir DIR] [--json]
+vgraph reconstruct <overlay> --out-dir DIR [--repo DIR] [--state-dir DIR] [--json]
+vgraph bench [--edits 50] [--state-dir DIR] [--json]
+----
+
+== License
+
+MIT License — see link:LICENSE[LICENSE].

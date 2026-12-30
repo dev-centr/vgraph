@@ -1,0 +1,31 @@
+name "vgraph"
+description "In-RAM worktree VFS, speculative Vgraph CoW overlays, hash-chained event log, and reconstructive chat-delta journal"
+authors "dev-centr"
+copyright "Copyright (c) 2026, dev-centr contributors"
+license "MIT"
+version "0.1.0"
+
+dependency "tgc" path="../../dlang-supplemental/tgc"
+stringImportPaths "."
+
+configuration "application" {
+    targetType "executable"
+    targetName "vgraph"
+    mainSourceFile "source/app.d"
+    sourcePaths "source"
+    versions "Tgc_default"
+}
+
+configuration "library" {
+    targetType "library"
+    targetName "vgraph"
+    sourcePaths "source"
+    excludedSourceFiles "source/app.d"
+}
+
+configuration "unittest" {
+    targetType "library"
+    sourcePaths "source" "tests"
+    excludedSourceFiles "source/app.d"
+    versions "Tgc_default"
+}

@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 430" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="vgraph-arch-title vgraph-arch-desc">
+  <title id="vgraph-arch-title">VGraph Architecture</title>
+  <desc id="vgraph-arch-desc">Four-layer architecture separating the SHA-256 in-RAM worktree VFS, copy-on-write Vgraph overlay engine, append-only hash-chained event log, and reconstructive chat-delta journal outside the target repository until signed-off atomic flush.</desc>
+  <style>
+    :root {
+      --themed-svg-vgraph-canvas: #f8fafc;
+      --themed-svg-vgraph-surface-primary: #ffffff;
+      --themed-svg-vgraph-surface-secondary: #eef2ff;
+      --themed-svg-vgraph-surface-repo: #f1f5f9;
+      --themed-svg-vgraph-surface-journal: #fefce8;
+      --themed-svg-vgraph-text-primary: #0f172a;
+      --themed-svg-vgraph-text-muted: #475569;
+      --themed-svg-vgraph-border-primary: #94a3b8;
+      --themed-svg-vgraph-border-accent: #4f46e5;
+      --themed-svg-vgraph-edge: #334155;
+      --themed-svg-vgraph-edge-label: #1e293b;
+      --themed-svg-vgraph-accent-primary: #4f46e5;
+      --themed-svg-vgraph-accent-on-primary: #ffffff;
+      --themed-svg-vgraph-status-success: #15803d;
+      --themed-svg-vgraph-status-warning: #b45309;
+      --themed-svg-vgraph-status-danger: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --themed-svg-vgraph-canvas: #0f172a;
+        --themed-svg-vgraph-surface-primary: #1e293b;
+        --themed-svg-vgraph-surface-secondary: #1e1b4b;
+        --themed-svg-vgraph-surface-repo: #172033;
+        --themed-svg-vgraph-surface-journal: #292514;
+        --themed-svg-vgraph-text-primary: #f1f5f9;
+        --themed-svg-vgraph-text-muted: #94a3b8;
+        --themed-svg-vgraph-border-primary: #475569;
+        --themed-svg-vgraph-border-accent: #818cf8;
+        --themed-svg-vgraph-edge: #cbd5e1;
+        --themed-svg-vgraph-edge-label: #e2e8f0;
+        --themed-svg-vgraph-accent-primary: #6366f1;
+        --themed-svg-vgraph-accent-on-primary: #0f172a;
+        --themed-svg-vgraph-status-success: #4ade80;
+        --themed-svg-vgraph-status-warning: #fbbf24;
+        --themed-svg-vgraph-status-danger: #f87171;
+      }
+    }
+    text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .canvas { fill: var(--themed-svg-vgraph-canvas, #f8fafc); }
+    .zone-frame { fill: none; stroke: var(--themed-svg-vgraph-border-primary, #94a3b8); stroke-width: 1.5; stroke-dasharray: 6 4; rx: 10; }
+    .box-vfs { fill: var(--themed-svg-vgraph-surface-primary, #ffffff); stroke: var(--themed-svg-vgraph-border-accent, #4f46e5); stroke-width: 2; }
+    .box-graph { fill: var(--themed-svg-vgraph-surface-secondary, #eef2ff); stroke: var(--themed-svg-vgraph-border-accent, #4f46e5); stroke-width: 1.75; }
+    .box-log { fill: var(--themed-svg-vgraph-surface-primary, #ffffff); stroke: var(--themed-svg-vgraph-status-success, #15803d); stroke-width: 1.75; }
+    .box-journal { fill: var(--themed-svg-vgraph-surface-journal, #fefce8); stroke: var(--themed-svg-vgraph-status-warning, #b45309); stroke-width: 1.75; }
+    .box-repo { fill: var(--themed-svg-vgraph-surface-repo, #f1f5f9); stroke: var(--themed-svg-vgraph-border-primary, #94a3b8); stroke-width: 2; }
+    .box-out { fill: var(--themed-svg-vgraph-surface-primary, #ffffff); stroke: var(--themed-svg-vgraph-status-warning, #b45309); stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .title { font-size: 16px; font-weight: 700; fill: var(--themed-svg-vgraph-text-primary, #0f172a); }
+    .subtitle { font-size: 11px; fill: var(--themed-svg-vgraph-text-muted, #475569); }
+    .heading { font-size: 13px; font-weight: 700; fill: var(--themed-svg-vgraph-text-primary, #0f172a); }
+    .body { font-size: 11px; fill: var(--themed-svg-vgraph-text-muted, #475569); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; fill: var(--themed-svg-vgraph-text-primary, #0f172a); }
+    .edge-label { font-size: 10px; font-weight: 600; fill: var(--themed-svg-vgraph-edge-label, #1e293b); }
+    .edge { fill: none; stroke: var(--themed-svg-vgraph-edge, #334155); stroke-width: 1.6; }
+    .edge-flush { fill: none; stroke: var(--themed-svg-vgraph-status-success, #15803d); stroke-width: 2.2; }
+    .edge-warn { fill: none; stroke: var(--themed-svg-vgraph-status-warning, #b45309); stroke-width: 1.6; stroke-dasharray: 5 3; }
+    .badge-ok { fill: var(--themed-svg-vgraph-status-success, #15803d); }
+    .badge-warn { fill: var(--themed-svg-vgraph-status-warning, #b45309); }
+    .badge-text { font-size: 10px; font-weight: 700; fill: var(--themed-svg-vgraph-accent-on-primary, #ffffff); }
+    .arrow-edge { fill: var(--themed-svg-vgraph-edge, #334155); }
+    .arrow-flush { fill: var(--themed-svg-vgraph-status-success, #15803d); }
+    .arrow-warn { fill: var(--themed-svg-vgraph-status-warning, #b45309); }
+  </style>
+
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" class="arrow-edge"/>
+    </marker>
+    <marker id="arr-flush" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" class="arrow-flush"/>
+    </marker>
+    <marker id="arr-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" class="arrow-warn"/>
+    </marker>
+  </defs>
+
+  <rect width="920" height="430" class="canvas"/>
+
+  <text x="28" y="32" class="title">VGraph: External RAM-Cached Worktree VFS &amp; Speculative Vgraph Architecture</text>
+  <text x="28" y="49" class="subtitle">Blobs stay in the SHA-256 content-addressed store; graph nodes carry only digests, versions, and structural edges.</text>
+
+  <!-- External State Zone -->
+  <rect x="24" y="68" width="600" height="334" rx="10" class="zone-frame"/>
+  <text x="38" y="87" class="subtitle">External State Dir (outside target repo root; e.g. %LOCALAPPDATA%\vgraph\workspaces\&lt;hash16&gt;)</text>
+
+  <!-- Layer 1: In-RAM VFS -->
+  <rect x="42" y="102" width="268" height="128" rx="8" class="box-vfs"/>
+  <text x="56" y="124" class="heading">1. RAM-Cached Worktree VFS</text>
+  <text x="56" y="141" class="mono">source/vgraph/vfs.d</text>
+  <text x="56" y="162" class="body">&#8226; SHA-256 BlobStore (deduped bytes)</text>
+  <text x="56" y="179" class="body">&#8226; Overlay metadata, dirty flags, version</text>
+  <text x="56" y="196" class="body">&#8226; Per-version agent sign-off ledger</text>
+  <text x="56" y="213" class="body">&#8226; VersionGatedAsyncWriter (tgc.Region)</text>
+
+  <!-- Layer 2: Separate Vgraph Overlay Engine -->
+  <rect x="342" y="102" width="266" height="128" rx="8" class="box-graph"/>
+  <text x="356" y="124" class="heading">2. Vgraph CoW Overlay Engine</text>
+  <text x="356" y="141" class="mono">source/vgraph/graph.d</text>
+  <text x="356" y="162" class="body">&#8226; File, symbol, agent, signoff, repo nodes</text>
+  <text x="356" y="179" class="body">&#8226; CoW deltas (base stays immutable)</text>
+  <text x="356" y="196" class="body">&#8226; Zero raw blobs (4 KB attr cap)</text>
+  <text x="356" y="213" class="body">&#8226; Strict digest &amp; version alignment</text>
+
+  <!-- Layer 3: Hash-Chained Event Log -->
+  <rect x="42" y="264" width="268" height="118" rx="8" class="box-log"/>
+  <text x="56" y="286" class="heading">3. Hash-Chained Event Log</text>
+  <text x="56" y="303" class="mono">event-log.jsonl (eventlog.d)</text>
+  <text x="56" y="324" class="body">&#8226; prev_hash &#8594; entry_hash (SHA-256)</text>
+  <text x="56" y="341" class="body">&#8226; Tiers: ephemeral_ram &#8594;</text>
+  <text x="56" y="356" class="body">  hash_and_chat_journal &#8594; flushed_snapshot</text>
+  <text x="56" y="373" class="body">&#8226; verify-log catches tamper &amp; drift</text>
+
+  <!-- Layer 4: Reconstructive Chat-Delta Journal -->
+  <rect x="342" y="264" width="266" height="118" rx="8" class="box-journal"/>
+  <text x="356" y="286" class="heading">4. Reconstructive Chat Journal</text>
+  <text x="356" y="303" class="mono">chat-journal.jsonl (journal.d)</text>
+  <text x="356" y="324" class="body">&#8226; Unified diffs + before/after hashes</text>
+  <text x="356" y="341" class="body">&#8226; tool_summary &amp; prose_ref links</text>
+  <text x="356" y="358" class="body">&#8226; Reports exact_match vs diverged</text>
+  <text x="356" y="373" class="body">  vs unrecoverable gaps honestly</text>
+
+  <!-- Target Repo Zone -->
+  <rect x="658" y="102" width="238" height="128" rx="8" class="box-repo"/>
+  <text x="674" y="124" class="heading">Target Repository</text>
+  <text x="674" y="141" class="mono">&lt;repo_root&gt;</text>
+  <text x="674" y="164" class="body">&#8226; Untouched during edits</text>
+  <text x="674" y="181" class="body">&#8226; Zero overlay pollution</text>
+  <text x="674" y="198" class="body">&#8226; Atomic temp + fsync +</text>
+  <text x="674" y="213" class="body">  rename on flush only</text>
+
+  <!-- Reconstruction Output Box -->
+  <rect x="658" y="264" width="238" height="118" rx="8" class="box-out"/>
+  <text x="674" y="286" class="heading">Reconstruct Output</text>
+  <text x="674" y="303" class="mono">--out-dir DIR</text>
+  <text x="674" y="326" class="body">&#8226; Replays base + journal</text>
+  <text x="674" y="343" class="body">&#8226; Never reads VFS blobs</text>
+  <text x="674" y="360" class="body">&#8226; Checks SHA-256 against</text>
+  <text x="674" y="375" class="body">  hash-chained event log</text>
+
+  <!-- Arrows -->
+  <line x1="310" y1="166" x2="340" y2="166" class="edge" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="325" y="156" text-anchor="middle" class="edge-label">sha</text>
+
+  <line x1="176" y1="230" x2="176" y2="262" class="edge" marker-end="url(#arr)"/>
+  <text x="184" y="250" class="edge-label">append event</text>
+
+  <line x1="310" y1="323" x2="340" y2="323" class="edge" marker-end="url(#arr)"/>
+  <text x="325" y="313" text-anchor="middle" class="edge-label">id</text>
+
+  <line x1="475" y1="230" x2="475" y2="262" class="edge" marker-end="url(#arr)"/>
+  <text x="483" y="250" class="edge-label">delta ref</text>
+
+  <!-- Flush arrow (VFS -> Target Repo via top lane) -->
+  <path d="M 310 116 L 628 116 L 628 166 L 656 166" class="edge-flush" marker-end="url(#arr-flush)"/>
+  <rect x="602" y="92" width="152" height="19" rx="4" class="badge-ok"/>
+  <text x="678" y="105" text-anchor="middle" class="badge-text">flush --to-disk (signed)</text>
+
+  <!-- Reconstruct arrow (Journal -> Out Dir) -->
+  <line x1="608" y1="323" x2="656" y2="323" class="edge-warn" marker-end="url(#arr-warn)"/>
+  <rect x="612" y="334" width="42" height="17" rx="4" class="badge-warn"/>
+  <text x="633" y="346" text-anchor="middle" class="badge-text">replay</text>
+</svg>
