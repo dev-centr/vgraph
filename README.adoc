@@ -1,8 +1,14 @@
 = vgraph
 
-Experimental high-throughput **in-RAM worktree VFS**, **copy-on-write Vgraph overlay engine**, **append-only hash-chained event log**, and **reconstructive chat-delta journal** written in D with https://github.com/dlang-supplemental/tgc[tgc] thread-local garbage collection.
+In-memory scratchpad workspace for AI agents that isolates speculative file edits until reviewed and flushed cleanly to disk.
 
 image::docs/architecture.svg["Four-layer vgraph architecture separating the RAM VFS, Vgraph CoW overlay engine, hash-chained event log, and reconstructive chat journal outside the target repository until signed-off flush"]
+
+== In Plain English
+
+When several AI agents experiment on a codebase at once, writing every half-baked draft straight to your project folder triggers file-watcher storms, leaves stray edits behind, and slows everything down with repeated disk writes.
+
+`vgraph` gives agents a fast *in-memory scratchpad* outside your repo. Agents can try ideas, compare versions, and record what changed in a tamper-evident log while your real files stay completely untouched. Only after a version is approved (or explicitly forced) does `vgraph` write the final files safely to disk in one clean batch.
 
 == Boundary (What `vgraph` Is Not)
 
@@ -10,7 +16,9 @@ image::docs/architecture.svg["Four-layer vgraph architecture separating the RAM 
 * Distinct from `connectome-fs/connectome-fs`, which is a persistent GUID graph filesystem substrate.
 * `vgraph` focuses specifically on **multi-agent speculative edit batches in RAM**: zero target-repo directory pollution while iterating, fast deduplicated blob storage, copy-on-write structural overlays, per-version agent sign-off gating, tamper-evident hash chaining, and honest journal-based reconstruction.
 
-== Architecture & Key Design Trade-Offs
+== How It Works (Technical)
+
+Experimental high-throughput **in-RAM worktree VFS**, **copy-on-write Vgraph overlay engine**, **append-only hash-chained event log**, and **reconstructive chat-delta journal** written in D with https://github.com/dlang-supplemental/tgc[tgc] thread-local garbage collection.
 
 === 1. Why Blobs Stay Outside Graph Nodes
 

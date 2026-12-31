@@ -6,6 +6,7 @@
 !VERSION
 !dub.sdl
 !README.adoc
+!README.md
 !CHANGELOG.adoc
 !source/
 !source/**

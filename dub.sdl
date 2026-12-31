@@ -1,5 +1,5 @@
 name "vgraph"
-description "In-RAM worktree VFS, speculative Vgraph CoW overlays, hash-chained event log, and reconstructive chat-delta journal"
+description "In-memory scratchpad workspace for AI agents that isolates speculative file edits until reviewed and flushed cleanly to disk"
 authors "dev-centr"
 copyright "Copyright (c) 2026, dev-centr contributors"
 license "MIT"
