@@ -584,7 +584,17 @@ private int cmdBench(string[] rest)
     return br.overlayIntegrityOk ? 0 : 1;
 }
 
+import dui.cli_launch : CliLaunchSpec;
+import dui.window.cli_launch_window : runCliWithLaunchWindow;
+
 int main(string[] args)
+{
+    CliLaunchSpec spec;
+    spec.toolName = "vgraph";
+    return runCliWithLaunchWindow(spec, () => runVgraphCli(args));
+}
+
+int runVgraphCli(string[] args)
 {
     bool wantJson = false;
     foreach (a; args)

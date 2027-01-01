@@ -1,5 +1,9 @@
 = Changelog
 
+== 2027-01-01
+
+* Starting `vgraph` from a file manager shows a notice window with the command output.
+
 == 0.1.0 - 2026-12-30
 
 === Added
